@@ -1,0 +1,117 @@
+name: transaction-de
+
+services:
+  kafka:
+    image: apache/kafka:4.2.1
+    ports: ["127.0.0.1:${KAFKA_HOST_PORT:-19092}:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:29092,CONTROLLER://:9093,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-19092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes: [kafka_data:/var/lib/kafka/data]
+    healthcheck:
+      test: [CMD-SHELL, "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  postgres:
+    image: postgres:16.6
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-55433}:5432"]
+    environment:
+      POSTGRES_DB: transaction_de
+      POSTGRES_USER: de_user
+      POSTGRES_PASSWORD: de_local_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../pipelines/postgres/ddl:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U de_user -d transaction_de"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  airflow:
+    build:
+      context: ..
+      dockerfile: infra/airflow.Dockerfile
+    ports: ["127.0.0.1:${AIRFLOW_HOST_PORT:-8086}:8080"]
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/project/pipelines/airflow/dags
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/metadata/airflow.db
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: transaction_de
+      POSTGRES_USER: de_user
+      POSTGRES_PASSWORD: de_local_password
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DATA_LAKE_ROOT: /data-lake/default
+      PYTHONPATH: /opt/project/pipelines:/opt/project/pipelines/data-quality
+    volumes:
+      - ..:/opt/project:ro
+      - lake:/data-lake
+      - airflow_metadata:/opt/airflow/metadata
+      - airflow_logs:/opt/airflow/logs
+    command: [standalone]
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, "airflow db check >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 20s
+      retries: 30
+      start_period: 30s
+
+  stream:
+    profiles: [jobs]
+    build:
+      context: ..
+      dockerfile: infra/spark.Dockerfile
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      TRANSACTION_EVENTS_TOPIC: transaction_events
+      KAFKA_STARTING_OFFSETS: earliest
+      DATA_LAKE_ROOT: /data-lake/default
+    volumes:
+      - ..:/opt/project:ro
+      - lake:/data-lake
+      - spark_packages:/home/spark/.ivy2
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --driver-memory
+      - 512m
+      - --conf
+      - spark.jars.ivy=/home/spark/.ivy2
+      - --conf
+      - spark.sql.shuffle.partitions=2
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.3
+      - /opt/project/pipelines/spark-streaming/transaction_streaming_job.py
+
+volumes:
+  kafka_data:
+  postgres_data:
+  lake:
+  airflow_metadata:
+  airflow_logs:
+  spark_packages:

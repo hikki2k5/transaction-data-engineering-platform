@@ -1,0 +1,6 @@
+.git
+.env
+.venv
+data-lake
+reports
+__pycache__

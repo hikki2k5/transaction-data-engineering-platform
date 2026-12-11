@@ -1,0 +1,136 @@
+{
+  "created_at": "2026-12-11T12:04:15.680742+00:00",
+  "complete": true,
+  "runs": [
+    {
+      "run_id": "de-1796990655680742700",
+      "unique_valid_events": 100,
+      "invalid_events": 12,
+      "duplicate_events": 5,
+      "producer": {
+        "run_id": "de-1796990655680742700",
+        "unique_valid": 100,
+        "invalid": 12,
+        "duplicates": 5,
+        "published": 117,
+        "acknowledged": 117
+      },
+      "airflow_first": {
+        "state": "success",
+        "tasks": [
+          [
+            "build_features",
+            "success"
+          ],
+          [
+            "check_quality",
+            "success"
+          ],
+          [
+            "discover",
+            "success"
+          ],
+          [
+            "load_raw",
+            "success"
+          ],
+          [
+            "summary",
+            "success"
+          ],
+          [
+            "transform_core",
+            "success"
+          ]
+        ]
+      },
+      "airflow_rerun": {
+        "state": "success",
+        "tasks": [
+          [
+            "build_features",
+            "success"
+          ],
+          [
+            "check_quality",
+            "success"
+          ],
+          [
+            "discover",
+            "success"
+          ],
+          [
+            "load_raw",
+            "success"
+          ],
+          [
+            "summary",
+            "success"
+          ],
+          [
+            "transform_core",
+            "success"
+          ]
+        ]
+      },
+      "warehouse_first": {
+        "load": {
+          "source_files": 6,
+          "skipped_files": 0,
+          "raw_rows_loaded": 105
+        },
+        "core": {
+          "rows": 100
+        },
+        "features": {
+          "rows": 20
+        },
+        "quality": {
+          "checks_passed": 5
+        }
+      },
+      "warehouse_rerun": {
+        "load": {
+          "source_files": 6,
+          "skipped_files": 6,
+          "raw_rows_loaded": 0
+        },
+        "core": {
+          "rows": 100
+        },
+        "features": {
+          "rows": 20
+        },
+        "quality": {
+          "checks_passed": 5
+        }
+      },
+      "safe_rerun_verified": true,
+      "verification": {
+        "lake": {
+          "bronze": 117,
+          "silver": 105,
+          "quarantine": 12,
+          "silver_files": 6,
+          "checkpoint_committed": true
+        },
+        "warehouse_counts": {
+          "raw.transactions_raw": 105,
+          "core.cleaned_transactions": 100,
+          "features.customer_transaction_features": 20,
+          "raw.loaded_files": 6
+        },
+        "all_feature_values_verified": true,
+        "quarantine_payloads_verified": true,
+        "negative_quality_test_passed": true
+      },
+      "passed": true,
+      "timings_seconds": {
+        "functional_run": 80.57390240000018,
+        "first_dag": 10.864458099999865,
+        "rerun_dag": 8.033596899999793
+      }
+    }
+  ],
+  "failures": []
+}
