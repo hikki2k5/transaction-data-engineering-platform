@@ -63,6 +63,35 @@ def stop_stream(name):
     run(["docker", "rm", name])
 
 
+def demo_up():
+    print(compose("up", "-d", "--wait", "--wait-timeout", "300", "kafka", "postgres", "airflow"), flush=True)
+    print(compose("exec", "-T", "kafka", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092",
+                  "--create", "--if-not-exists", "--topic", "transaction_events", "--partitions", "3",
+                  "--replication-factor", "1"), flush=True)
+    name = "de-live-stream"
+    existing = run(["docker", "ps", "-a", "--filter", "name=^/" + name + "$", "--format", "{{.Names}}"])
+    if existing:
+        container = json.loads(run(["docker", "inspect", name]))[0]
+        config = container["Config"]
+        env = dict(value.split("=", 1) for value in config.get("Env", []))
+        if (config.get("Labels", {}).get("com.docker.compose.project") != "transaction-de"
+                or env.get("TRANSACTION_EVENTS_TOPIC") != "transaction_events"
+                or env.get("DATA_LAKE_ROOT") != "/data-lake/default"):
+            raise RuntimeError("de-live-stream belongs to a different project or demo configuration; refusing to reuse it")
+        bindings = container["HostConfig"].get("PortBindings", {}).get("4040/tcp") or []
+        if not any(binding.get("HostIp") == "127.0.0.1" and binding.get("HostPort") == "4040" for binding in bindings):
+            raise RuntimeError("de-live-stream lacks localhost:4040. Run 'docker stop de-live-stream', then "
+                               "'docker rm de-live-stream', and retry demo-up. No volumes need deleting.")
+        if not container["State"]["Running"]:
+            print(run(["docker", "start", name]), flush=True)
+        else:
+            print("Reusing running Spark demo.", flush=True)
+    else:
+        print(compose("run", "-d", "--no-deps", "--name", name, "-p", "127.0.0.1:4040:4040", "stream"), flush=True)
+    print("Airflow: http://localhost:8086 (unless AIRFLOW_HOST_PORT is overridden)")
+    print("Spark UI: http://localhost:4040 (allow a few seconds for Spark startup)")
+
+
 def airflow_run(root):
     logical_date = datetime.now(timezone.utc).isoformat()
     output = execute(root, "airflow", "dags", "test", "transaction_warehouse", logical_date)
@@ -127,11 +156,13 @@ def pipeline():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["up", "down", "status", "test", "e2e", "benchmark"])
+    parser.add_argument("action", choices=["up", "demo-up", "down", "status", "test", "e2e", "benchmark"])
     args = parser.parse_args()
     if args.action == "up":
         print(compose("build", "airflow", "stream", timeout=1800))
         print(compose("up", "-d", "--wait", "--wait-timeout", "300", "kafka", "postgres", "airflow"))
+    elif args.action == "demo-up":
+        demo_up()
     elif args.action == "down":
         print(compose("down"))  # Retains all volumes; never implicitly deletes data.
     elif args.action == "status":

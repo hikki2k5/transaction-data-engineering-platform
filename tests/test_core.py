@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "producer"), str(ROOT / "pipelines/spark-streaming"),
                str(ROOT / "pipelines/spark-streaming/tests"), str(ROOT / "pipelines/data-quality"), str(ROOT / "scripts")]
-from test_validation import TransactionValidationTest  # Reuse original six tests.
+from test_validation import TransactionValidationTest
 from transactions import messages, valid_event
 from transaction_streaming_job import error_reason_for_payload
 from check_feature_tables import assert_feature_table_quality

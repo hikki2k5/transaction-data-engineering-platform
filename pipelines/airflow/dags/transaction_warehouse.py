@@ -1,4 +1,4 @@
-"""Preserved lake-load, SQL transformation, feature and quality tasks, ordered."""
+"""Ordered lake loading, SQL transformation, feature generation and quality tasks."""
 from datetime import datetime, timedelta, timezone
 from airflow.decorators import dag, task
 import warehouse

@@ -1,5 +1,3 @@
--- TODO Phase 6: Revisit feature windows and definitions when fraud labels are available.
-
 WITH latest_user_activity AS (
     SELECT
         user_id,

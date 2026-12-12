@@ -1,4 +1,4 @@
-"""Small reusable implementations of the original Airflow load/SQL/DQ tasks."""
+"""Parquet loading, SQL transformations, customer features and data quality checks."""
 import argparse
 from contextlib import closing
 import hashlib

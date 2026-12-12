@@ -1,5 +1,3 @@
--- TODO Phase 4: Align raw table loading with Airflow ingestion from the local data lake.
-
 CREATE TABLE IF NOT EXISTS raw.transactions_raw (
     event_id TEXT,
     transaction_id TEXT,

@@ -1,5 +1,3 @@
--- TODO Phase 4: Rebuild feature definitions once data contracts and windows are finalized.
-
 CREATE TABLE IF NOT EXISTS features.customer_transaction_features (
     user_id TEXT PRIMARY KEY,
     tx_count_5min INTEGER NOT NULL DEFAULT 0,

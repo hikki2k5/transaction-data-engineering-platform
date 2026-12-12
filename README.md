@@ -1,8 +1,9 @@
 # Transaction Data Engineering Platform
 
-A compact local DE project extracted from `real-time-transaction-risk-platform`.
-It reuses the original streaming validation, SQL transformations, customer
-feature tables and data quality checks, without the application services.
+A local transaction data pipeline for streaming ingestion, validation,
+partitioned lake storage and PostgreSQL analytics. Kafka and Spark handle event
+processing, while Airflow orchestrates warehouse loading, SQL transformations,
+customer feature generation and data quality checks.
 
 ## Architecture
 
@@ -18,8 +19,7 @@ Python producer -> Kafka -> Spark Structured Streaming
 ```
 
 Stack: Python, SQL, Kafka 4.2.1, Spark 4.0.3, Airflow 2.9.3, PostgreSQL 16.6,
-Parquet/PyArrow and Docker Compose. Spark uses a JVM runtime; there is no Java
-backend, frontend, authentication service, Redis, ML or cloud infrastructure.
+Parquet/PyArrow and Docker Compose.
 
 ## Setup
 
@@ -44,8 +44,8 @@ On Windows, use `py` instead of `python` if needed. Make targets with the same
 names are optional. `down` preserves volumes. Do not run smoke tests or benchmarks concurrently:
 they explicitly reset only this project's demonstration warehouse.
 
-Compose project/network/volumes are named `transaction-de`, separate from the
-original project. Default localhost ports: Kafka 19092, PostgreSQL 55433,
+Compose uses the project name `transaction-de` with dedicated network and volumes.
+Default localhost ports: Kafka 19092, PostgreSQL 55433,
 Airflow http://localhost:8086. Override ports using `.env.example` copied to `.env`.
 The local database is `transaction_de`, user `de_user`, password `de_local_password`.
 These credentials are for local use only. Airflow prints generated admin credentials:
@@ -53,6 +53,22 @@ These credentials are for local use only. Airflow prints generated admin credent
 ```bash
 docker compose --env-file .env.example -f infra/docker-compose.yml logs airflow
 ```
+
+## UI Demo Preparation
+
+After the initial setup, prepare the UI walkthrough with one command from the repository root:
+
+```bash
+python scripts/manage.py demo-up
+```
+
+This starts Kafka/PostgreSQL/Airflow, creates `transaction_events` if missing,
+and starts or reuses `de-live-stream` with Spark UI at http://localhost:4040.
+Airflow is at http://localhost:8086 by default. Keep Spark running while viewing
+its UI; startup can take a few seconds. Existing events, lake files and warehouse
+rows are retained. This does not restart Docker or run tests/benchmarks.
+Do not run another Spark process on the same default checkpoint concurrently.
+Stop the demo stream afterwards with `docker stop de-live-stream`.
 
 ## Data Flow
 
@@ -71,7 +87,7 @@ docker compose --env-file .env.example -f infra/docker-compose.yml logs airflow
   same PostgreSQL transaction. Unchanged files are skipped on rerun; a changed
   previously loaded path fails. SQL deduplicates event IDs into core using
   `ROW_NUMBER` and `ON CONFLICT`.
-- Customer features retain the original count/spend windows, amount statistics,
+- Customer features include transaction counts, spend windows, amount statistics,
   declined/overseas counts, merchant-category diversity and withdrawal ratio.
   Windows use each user's latest event, not wall-clock time; overseas means outside
   Australia. The demo keeps one currency per user; currency conversion is not included.
@@ -127,7 +143,8 @@ Raw runs and medians: [benchmarks.json](reports/benchmarks.json).
 
 `producer/` contains the Kafka fixture producer. `pipelines/` contains Spark,
 Airflow, PostgreSQL SQL and DQ code. `scripts/` provides commands and reconciliation.
-`tests/` retains the original validation tests and adds focused fixture/DQ tests.
+`tests/` covers event validation, deterministic fixtures, feature calculations,
+data quality checks and UI demo preparation.
 
 This is a local single-broker, Spark `local[2]`, Airflow SQLite/SequentialExecutor
 demo, not a production deployment. Three streaming outputs are written separately:
@@ -135,5 +152,3 @@ failures between writes can duplicate files on replay, so this is **not end-to-e
 exactly once**. Warehouse event-ID deduplication and file-load tracking address
 safe warehouse reruns. Conflicting versions of an event, schema evolution and
 unbounded lake discovery are outside scope.
-
-See [EXTRACTION.md](EXTRACTION.md) for the original commit, reused files and changes.

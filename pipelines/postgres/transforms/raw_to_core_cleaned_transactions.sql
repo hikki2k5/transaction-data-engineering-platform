@@ -1,5 +1,3 @@
--- TODO Phase 5: Add richer data quality filters once transaction contracts are finalized.
-
 WITH ranked_raw AS (
     SELECT
         event_id,
